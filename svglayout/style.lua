@@ -5,6 +5,7 @@ local M = {}
 local type = type
 local pairs = pairs
 local getmetatable = getmetatable
+local tonumber = tonumber
 
 ---规范化间距值为四元数组 [top, right, bottom, left]
 ---输入格式：nil → {0,0,0,0}；数字 → 四方向相同；

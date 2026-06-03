@@ -4,6 +4,7 @@ local M = {}
 -- Localize globals for LuaJIT performance
 local type = type
 local tonumber = tonumber
+local ipairs = ipairs
 local math_max = math.max
 local math_min = math.min
 local string_match = string.match

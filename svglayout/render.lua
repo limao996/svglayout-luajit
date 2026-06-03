@@ -4,6 +4,7 @@ local M = {}
 -- Localize globals for LuaJIT performance
 local type = type
 local tostring = tostring
+local tonumber = tonumber
 local string_format = string.format
 local string_match = string.match
 local table_insert = table.insert
