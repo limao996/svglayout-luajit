@@ -6,29 +6,13 @@ local jit_mod     = require("svglayout._jit")
 local to_str      = jit_mod.to_str
 
 -- 全局函数本地化（LuaJIT 性能优化）
-local type          = type
 local pairs         = pairs
 local ipairs        = ipairs
 local tostring      = tostring
-local tonumber      = tonumber
-local setmetatable  = setmetatable
-local getmetatable  = getmetatable
-local assert        = assert
-local error         = error
-local require       = require
 local sformat       = string.format
-local sbyte         = string.byte
 local sgsub         = string.gsub
-local smatch        = string.match
-local sgmatch       = string.gmatch
-local ssub          = string.sub
 local tconcat       = table.concat
-local tinsert       = table.insert
 local tsort         = table.sort
-local math_min      = math.min
-local math_max      = math.max
-local math_floor    = math.floor
-local math_huge     = math.huge
 
 ---将字符串中的 XML 特殊字符转义为实体引用
 ---支持 VarHandle 变量：自动通过 tostring 触发 __tostring 元方法，

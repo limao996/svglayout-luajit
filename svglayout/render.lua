@@ -4,7 +4,6 @@ local M = {}
 -- Localize globals for LuaJIT performance
 local type = type
 local tostring = tostring
-local tonumber = tonumber
 local string_format = string.format
 local string_match = string.match
 local table_insert = table.insert
@@ -76,7 +75,7 @@ local function build_filter(style, id)
             '<feFlood flood-color="%s" flood-opacity="%s" result="shadowColor"/>',
             color, opacity)
         parts[#parts + 1] =
-            '<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>'
+        '<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>'
     end
 
     if has_blur then
@@ -153,8 +152,12 @@ function M.render_box(node, inner_svg, ctx, opts)
     local resolve_paint = M.resolve_paint
     if (not opts.skip_bg) and (has_bg or has_border) then
         local rect_attrs = {
-            x = b.x, y = b.y, width = b.w, height = b.h,
-            rx = style.border_radius, ry = style.border_radius,
+            x = b.x,
+            y = b.y,
+            width = b.w,
+            height = b.h,
+            rx = style.border_radius,
+            ry = style.border_radius,
             fill = resolve_paint(style.background, ctx) or "none",
             stroke = resolve_paint(style.border, ctx),
             ["stroke-width"] = style.border_width,

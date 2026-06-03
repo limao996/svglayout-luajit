@@ -5,24 +5,10 @@ local core = require("svglayout.core")
 
 -- LuaJIT: localize globals for performance
 local type = type
-local pairs = pairs
 local ipairs = ipairs
-local tostring = tostring
-local tonumber = tonumber
-local setmetatable = setmetatable
-local getmetatable = getmetatable
-local require = require
-local assert = assert
 local sformat = string.format
-local sbyte = string.byte
-local sgsub = string.gsub
-local smatch = string.match
-local ssub = string.sub
 local tconcat = table.concat
 local tinsert = table.insert
-local mmin = math.min
-local mmax = math.max
-local mfloor = math.floor
 local gen_id = core.gen_id
 
 ---@class svglayout.GradientStop @渐变色标

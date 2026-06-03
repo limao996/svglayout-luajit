@@ -4,24 +4,16 @@ local M = {}
 -- LuaJIT 优化：局部化所有全局变量，避免重复查 _G
 local type = type
 local pairs = pairs
-local ipairs = ipairs
 local tostring = tostring
-local tonumber = tonumber
 local setmetatable = setmetatable
 local getmetatable = getmetatable
-local require = require
 local str_format = string.format
-local str_byte = string.byte
-local str_gsub = string.gsub
-local str_match = string.match
-local str_sub = string.sub
 local tbl_concat = table.concat
 local tbl_insert = table.insert
-local tbl_sort = table.sort
 local math_min = math.min
 local math_max = math.max
 local math_floor = math.floor
-local tbl_new = table.new
+local tbl_new = require("table.new")
 
 local core = require("svglayout.core")
 local render = require("svglayout.render")

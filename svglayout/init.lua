@@ -1,32 +1,14 @@
 ---@class svglayout @主模块，提供声明式 SVG 布局和渲染能力
 local M             = {}
 
--- LuaJIT 优化引导
-local jit_mod       = require("svglayout._jit")
+-- LuaJIT 优化引导（JIT 参数调优）
+require("svglayout._jit")
 
 -- 全局函数本地化（LuaJIT 性能优化）
 local type          = type
-local pairs         = pairs
-local ipairs        = ipairs
-local tostring      = tostring
-local tonumber      = tonumber
-local setmetatable  = setmetatable
-local getmetatable  = getmetatable
 local assert        = assert
-local error         = error
-local require       = require
 local sformat       = string.format
-local sbyte         = string.byte
-local sgsub         = string.gsub
-local smatch        = string.match
-local sgmatch       = string.gmatch
-local ssub          = string.sub
 local tconcat       = table.concat
-local tinsert       = table.insert
-local tsort         = table.sort
-local math_min      = math.min
-local math_max      = math.max
-local math_floor    = math.floor
 local math_huge     = math.huge
 
 local core          = require("svglayout.core")

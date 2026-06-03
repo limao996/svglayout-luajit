@@ -2,11 +2,7 @@
 local M = {}
 
 -- Localize globals for LuaJIT performance
-local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
-local setmetatable, getmetatable, require, assert = setmetatable, getmetatable, require, assert
-local sformat, sbyte, sgsub, smatch, ssub, sgmatch = string.format, string.byte, string.gsub, string.match, string.sub, string.gmatch
-local tconcat, tinsert, tsort = table.concat, table.insert, table.sort
-local math_min, math_max, math_floor, math_ceil = math.min, math.max, math.floor, math.ceil
+local type = type
 
 local components = require("svglayout.components")
 local layout = require("svglayout.layout")

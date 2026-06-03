@@ -4,23 +4,7 @@ local M = {}
 -- LuaJIT: localize globals for performance
 local type = type
 local pairs = pairs
-local ipairs = ipairs
-local tostring = tostring
-local tonumber = tonumber
-local setmetatable = setmetatable
 local getmetatable = getmetatable
-local require = require
-local assert = assert
-local sformat = string.format
-local sbyte = string.byte
-local sgsub = string.gsub
-local smatch = string.match
-local ssub = string.sub
-local tconcat = table.concat
-local tinsert = table.insert
-local mmin = math.min
-local mmax = math.max
-local mfloor = math.floor
 
 ---规范化间距值为四元数组 [top, right, bottom, left]
 ---输入格式：nil → {0,0,0,0}；数字 → 四方向相同；

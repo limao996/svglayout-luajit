@@ -4,12 +4,8 @@ local M = {}
 -- Localize ALL globals for LuaJIT performance (避免热路径中的全局查找)
 local byte        = string.byte
 local sub         = string.sub
-local type        = type
-local pairs       = pairs
-local ipairs      = ipairs
 local t_concat    = table.concat
 local t_insert    = table.insert
-local require     = require
 
 -- FFI 加速的 UTF-8 码点解码（零拷贝内存访问，比纯 Lua 快 3-5 倍）
 -- 同时提供非 LuaJIT 环境下的纯 Lua 回退
