@@ -1,9 +1,22 @@
 ---@class svglayout.page_callback
 local M = {}
 
+-- LuaJIT optimization: localize globals (short names for hot paths)
+local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
+local setmetatable, getmetatable, require, assert = setmetatable, getmetatable, require, assert
+local sformat, sbyte, sgsub, smatch, ssub, sgmatch = string.format, string.byte, string.gsub, string.match, string.sub, string.gmatch
+local tconcat, tinsert, tsort = table.concat, table.insert, table.sort
+local math_min, math_max, math_floor = math.min, math.max, math.floor
+
 local components = require("svglayout.components")
 local layout = require("svglayout.layout")
 local style_util = require("svglayout.style")
+
+-- Cache module function references
+local Box = components.Box
+local layout_layout = layout.layout
+local layout_measure = layout.measure
+local normalize_spacing = style_util.normalize_spacing
 
 ---创建 PageCallback 动态页码组件
 ---接收 build(page, total) 回调，在分页渲染时根据当前页码动态生成子节点
@@ -15,7 +28,7 @@ function M.PageCallback(props)
     local build_fn = props.build
     assert(type(build_fn) == "function", "PageCallback requires a build function")
 
-    local node = components.Box({ style = props.style, children = {} })
+    local node = Box({ style = props.style, children = {} })
     node.type = "page_callback"
 
     -- 渲染阶段：根据页码回调生成子节点并布局
@@ -40,21 +53,21 @@ function M.PageCallback(props)
             local style = self.style or {}
             local dir = style.direction or "column"
             local gap = style.gap or 0
-            local pad = style_util.normalize_spacing(style.padding)
+            local pad = normalize_spacing(style.padding)
 
             if dir == "stack" then
                 for _, child in ipairs(self.children) do
-                    layout.layout(child, b.content_x, b.content_y, b.content_w, b.content_h)
+                    layout_layout(child, b.content_x, b.content_y, b.content_w, b.content_h)
                 end
             else
                 local total_main = 0
                 for i, child in ipairs(self.children) do
                     if i > 1 then total_main = total_main + gap end
                     if dir == "row" then
-                        local iw = layout.measure(child)
+                        local iw = layout_measure(child)
                         total_main = total_main + iw
                     else
-                        local _, ih = layout.measure(child, b.content_w)
+                        local _, ih = layout_measure(child, b.content_w)
                         total_main = total_main + ih
                     end
                 end
@@ -77,11 +90,11 @@ function M.PageCallback(props)
                 for i, child in ipairs(self.children) do
                     if i > 1 then cursor = cursor + gap end
                     if dir == "row" then
-                        layout.layout(child, b.content_x + cursor, b.content_y,
+                        layout_layout(child, b.content_x + cursor, b.content_y,
                             b.content_w - cursor, b.content_h)
                         cursor = cursor + child._box.w
                     else
-                        layout.layout(child, b.content_x, b.content_y + cursor,
+                        layout_layout(child, b.content_x, b.content_y + cursor,
                             b.content_w, b.content_h - cursor)
                         cursor = cursor + child._box.h
                     end

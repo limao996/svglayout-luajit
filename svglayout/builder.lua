@@ -1,9 +1,22 @@
 ---@class svglayout.builder
 local M = {}
 
+-- Localize globals for LuaJIT performance
+local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
+local setmetatable, getmetatable, require, assert = setmetatable, getmetatable, require, assert
+local sformat, sbyte, sgsub, smatch, ssub, sgmatch = string.format, string.byte, string.gsub, string.match, string.sub, string.gmatch
+local tconcat, tinsert, tsort = table.concat, table.insert, table.sort
+local math_min, math_max, math_floor, math_ceil = math.min, math.max, math.floor, math.ceil
+
 local components = require("svglayout.components")
 local layout = require("svglayout.layout")
 local style_util = require("svglayout.style")
+
+-- Cache module function references
+local components_Box = components.Box
+local layout_layout = layout.layout
+local layout_measure = layout.measure
+local style_util_normalize_spacing = style_util.normalize_spacing
 
 ---@class svglayout.BuilderContext @Builder 回调执行上下文
 ---@field width number @内容区宽度
@@ -19,7 +32,7 @@ local style_util = require("svglayout.style")
 ---@return table @Builder 节点
 function M.Builder(props)
     props = props or {}
-    local node = components.Box({ style = props.style, children = {} })
+    local node = components_Box({ style = props.style, children = {} })
     node.type = "builder"
 
     -- 调用 build 回调生成子节点列表
@@ -37,7 +50,9 @@ function M.Builder(props)
             if result.type then
                 collected[#collected + 1] = result
             else
-                for _, n in ipairs(result) do collected[#collected + 1] = n end
+                for j = 1, #result do
+                    collected[#collected + 1] = result[j]
+                end
             end
         end
         return collected
@@ -48,22 +63,23 @@ function M.Builder(props)
         local style = self.style or {}
         local dir = style.direction or "column"
         local gap = style.gap or 0
-        local pad = style_util.normalize_spacing(style.padding)
+        local pad = style_util_normalize_spacing(style.padding)
 
         local collected = build_children(self, { content_w = hint_w or 0, content_h = hint_h or 0 })
         self._built_children = collected
 
         local total_main = 0
         local cross_max = 0
-        for i, child in ipairs(collected) do
+        for i = 1, #collected do
+            local child = collected[i]
             if i > 1 then total_main = total_main + gap end
             if dir == "row" then
                 local child_h = hint_h and (hint_h - pad[1] - pad[3]) or nil
-                local cw, ch = layout.measure(child, nil, child_h)
+                local cw, ch = layout_measure(child, nil, child_h)
                 total_main = total_main + cw
                 if ch > cross_max then cross_max = ch end
             else
-                local cw, ch = layout.measure(child, hint_w)
+                local cw, ch = layout_measure(child, hint_w)
                 total_main = total_main + ch
                 if cw > cross_max then cross_max = cw end
             end
@@ -92,16 +108,17 @@ function M.Builder(props)
         local style = self.style or {}
         local dir = style.direction or "column"
         local gap = style.gap or 0
-        local pad = style_util.normalize_spacing(style.padding)
+        local pad = style_util_normalize_spacing(style.padding)
 
         local total_main = 0
-        for i, child in ipairs(self.children) do
+        for i = 1, #self.children do
+            local child = self.children[i]
             if i > 1 then total_main = total_main + gap end
             if dir == "row" then
-                local iw = layout.measure(child)
+                local iw = layout_measure(child)
                 total_main = total_main + iw
             else
-                local _, ih = layout.measure(child, b.content_w)
+                local _, ih = layout_measure(child, b.content_w)
                 total_main = total_main + ih
             end
         end
@@ -123,14 +140,15 @@ function M.Builder(props)
 
         -- 逐子布局
         local cursor = 0
-        for i, child in ipairs(self.children) do
+        for i = 1, #self.children do
+            local child = self.children[i]
             if i > 1 then cursor = cursor + gap end
             if dir == "row" then
-                layout.layout(child, b.content_x + cursor, b.content_y,
+                layout_layout(child, b.content_x + cursor, b.content_y,
                     b.content_w - cursor, b.content_h)
                 cursor = cursor + child._box.w
             else
-                layout.layout(child, b.content_x, b.content_y + cursor,
+                layout_layout(child, b.content_x, b.content_y + cursor,
                     b.content_w, b.content_h - cursor)
                 cursor = cursor + child._box.h
             end

@@ -1,4 +1,14 @@
+-- LuaJIT optimization: localize globals (short names for hot paths)
+local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
+local setmetatable, getmetatable, require, assert = setmetatable, getmetatable, require, assert
+local sformat, sbyte, sgsub, smatch, ssub, sgmatch = string.format, string.byte, string.gsub, string.match, string.sub, string.gmatch
+local tconcat, tinsert, tsort = table.concat, table.insert, table.sort
+local math_min, math_max, math_floor = math.min, math.max, math.floor
+
 local style_util = require("svglayout.style")
+
+-- Cache module function references
+local normalize_spacing = style_util.normalize_spacing
 
 ---Style — 链式 API 用于构建样式表，参考 Compose Modifier 设计
 ---@class svglayout.Style
@@ -64,7 +74,7 @@ end
 ---@param v number|number[]|{top:number?,right:number?,bottom:number?,left:number?}
 ---@return self
 function methods:padding(v)
-    self._props.padding = type(v) == "table" and style_util.normalize_spacing(v) or v
+    self._props.padding = type(v) == "table" and normalize_spacing(v) or v
     return self
 end
 
@@ -72,7 +82,7 @@ end
 ---@param v number|number[]|{top:number?,right:number?,bottom:number?,left:number?}
 ---@return self
 function methods:margin(v)
-    self._props.margin = type(v) == "table" and style_util.normalize_spacing(v) or v
+    self._props.margin = type(v) == "table" and normalize_spacing(v) or v
     return self
 end
 
@@ -278,6 +288,7 @@ function methods:to_table() return self._props end
 
 -- ==================== 元表 ====================
 
+-- methods 已是模块级局部变量，__index/__newindex 中作为 upvalue 访问（LuaJIT 高效）
 style_mt = {
     _STYLE_MT = true,
     __index = function(self, key)

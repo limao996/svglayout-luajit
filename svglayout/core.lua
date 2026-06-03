@@ -1,6 +1,35 @@
 ---@class svglayout.core
 local M = {}
 
+-- LuaJIT 优化引导
+local jit_mod     = require("svglayout._jit")
+local to_str      = jit_mod.to_str
+
+-- 全局函数本地化（LuaJIT 性能优化）
+local type          = type
+local pairs         = pairs
+local ipairs        = ipairs
+local tostring      = tostring
+local tonumber      = tonumber
+local setmetatable  = setmetatable
+local getmetatable  = getmetatable
+local assert        = assert
+local error         = error
+local require       = require
+local sformat       = string.format
+local sbyte         = string.byte
+local sgsub         = string.gsub
+local smatch        = string.match
+local sgmatch       = string.gmatch
+local ssub          = string.sub
+local tconcat       = table.concat
+local tinsert       = table.insert
+local tsort         = table.sort
+local math_min      = math.min
+local math_max      = math.max
+local math_floor    = math.floor
+local math_huge     = math.huge
+
 ---将字符串中的 XML 特殊字符转义为实体引用
 ---支持 VarHandle 变量：自动通过 tostring 触发 __tostring 元方法，
 ---输出 {{name}} 占位符，同时确保 XML 特殊字符被正确转义
@@ -9,7 +38,7 @@ local M = {}
 ---@nodiscard
 function M.escape_xml(s)
     s = tostring(s)
-    return (s:gsub("[&<>\"']", {
+    return (sgsub(s, "[&<>\"']", {
         ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;",
         ['"'] = "&quot;", ["'"] = "&apos;",
     }))
@@ -37,14 +66,17 @@ function M.attrs_to_str(attrs)
     local parts = {}
     local keys = {}
     for k in pairs(attrs) do keys[#keys + 1] = k end
-    if #keys > 6 then table.sort(keys) end
-    for _, k in ipairs(keys) do
+    local nkeys = #keys
+    if nkeys > 6 then tsort(keys) end
+    for i = 1, nkeys do
+        local k = keys[i]
         local v = attrs[k]
         if v ~= nil and v ~= false then
-            parts[#parts + 1] = string.format('%s="%s"', k, M.escape_xml(tostring(v)))
+            local sv = to_str(v)
+            parts[#parts + 1] = sformat('%s="%s"', k, M.escape_xml(sv))
         end
     end
-    return table.concat(parts, " ")
+    return tconcat(parts, " ")
 end
 
 ---生成全局唯一 ID（内部维护递增计数器）

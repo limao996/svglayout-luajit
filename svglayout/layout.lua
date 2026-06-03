@@ -1,7 +1,20 @@
 ---@class svglayout.layout
 local M = {}
 
+-- Localize globals for LuaJIT performance
+local type = type
+local tonumber = tonumber
+local ipairs = ipairs
+local math_max = math.max
+local math_min = math.min
+local string_match = string.match
+local table_new = require("table.new")
+
 local style_util = require("svglayout.style")
+
+-- Cache module function references
+local normalize_spacing = style_util.normalize_spacing
+local resolve_size = style_util.resolve_size
 
 ---@alias LayoutDirection '"row"'|'"column"'|'"stack"' @主轴方向
 ---@alias JustifyMode '"start"'|'"center"'|'"end"'|'"space-between"'|'"space-around"' @主轴对齐
@@ -29,22 +42,22 @@ local style_util = require("svglayout.style")
 ---@param hint_h? number @父容器建议高度
 ---@return number @intrinsic_w 自然宽度
 ---@return number @intrinsic_h 自然高度
-function M.measure(node, hint_w, hint_h)
+local function measure(node, hint_w, hint_h)
     local s = node.style or {}
-    local pad = node._cached_padding or style_util.normalize_spacing(s.padding)
+    local pad = node._cached_padding or normalize_spacing(s.padding)
     node._cached_padding = pad
 
     local fixed_w = nil
     local fixed_h = nil
     if type(s.width) == "number" then fixed_w = s.width
     elseif type(s.width) == "string" then
-        local pct = s.width:match("^(%-?[%d%.]+)%%$")
+        local pct = string_match(s.width, "^(%-?[%d%.]+)%%$")
         if pct and hint_w then fixed_w = hint_w * tonumber(pct) / 100 end
         if not pct and tonumber(s.width) then fixed_w = tonumber(s.width) end
     end
     if type(s.height) == "number" then fixed_h = s.height
     elseif type(s.height) == "string" then
-        local pct = s.height:match("^(%-?[%d%.]+)%%$")
+        local pct = string_match(s.height, "^(%-?[%d%.]+)%%$")
         if pct and hint_h then fixed_h = hint_h * tonumber(pct) / 100 end
         if not pct and tonumber(s.height) then fixed_h = tonumber(s.height) end
     end
@@ -87,7 +100,7 @@ function M.measure(node, hint_w, hint_h)
         local cw, ch
         if dir == "row" then
             -- 水平：子节点高度受 hint_h 约束，宽度自由
-            cw, ch = M.measure(child, nil, child_hint_h)
+            cw, ch = measure(child, nil, child_hint_h)
             if i > 1 then main_total = main_total + gap end
             main_total = main_total + cw
             if ch > cross_max then cross_max = ch end
@@ -95,7 +108,7 @@ function M.measure(node, hint_w, hint_h)
             if ch > max_h then max_h = ch end
         elseif dir == "column" then
             -- 纵向：子节点宽度受 hint_w 约束，高度自由
-            cw, ch = M.measure(child, child_hint_w, nil)
+            cw, ch = measure(child, child_hint_w, nil)
             if i > 1 then main_total = main_total + gap end
             main_total = main_total + ch
             if cw > cross_max then cross_max = cw end
@@ -103,7 +116,7 @@ function M.measure(node, hint_w, hint_h)
             if ch > max_h then max_h = ch end
         else
             -- stack：所有子节点占地相同
-            cw, ch = M.measure(child, child_hint_w, child_hint_h)
+            cw, ch = measure(child, child_hint_w, child_hint_h)
             if cw > max_w then max_w = cw end
             if ch > max_h then max_h = ch end
         end
@@ -126,6 +139,7 @@ function M.measure(node, hint_w, hint_h)
     node._intrinsic = { w = iw, h = ih }
     return iw, ih
 end
+M.measure = measure
 
 -- 阶段2+3：LAYOUT — 根据父容器给定尺寸放置子节点
 
@@ -139,17 +153,18 @@ end
 ---@return string[] @各子节点分配模式
 local function distribute_main(children, dir, content_main, content_cross, gap)
     local n = #children
-    local total_gap = gap * math.max(n - 1, 0)
-    local sizes = {}
-    local modes = {}
-    local flexes = {}
+    local total_gap = gap * math_max(n - 1, 0)
+    -- Pre-allocate tables with known size n
+    local sizes = table_new(n, 0)
+    local modes = table_new(n, 0)
+    local flexes = table_new(n, 0)
     local fixed_sum = 0
     local flex_sum = 0
 
     for i, child in ipairs(children) do
         local cs = child.style or {}
         local raw = (dir == "row") and cs.width or cs.height
-        local val, mode = style_util.resolve_size(raw, content_main)
+        local val, mode = resolve_size(raw, content_main)
         local flex = cs.flex
 
         -- stack 模式不支持 flex/fill
@@ -174,7 +189,7 @@ local function distribute_main(children, dir, content_main, content_cross, gap)
         else
             -- auto：复用缓存的自然尺寸，避免重复递归测量
             if not child._intrinsic then
-                M.measure(child,
+                measure(child,
                     (dir == "row") and nil or content_cross,
                     (dir == "row") and content_cross or nil)
             end
@@ -223,7 +238,7 @@ local function resolve_cross(child, dir, content_cross, align, main_size)
         raw = cs.height
     end
 
-    local val, mode = style_util.resolve_size(raw, content_cross)
+    local val, mode = resolve_size(raw, content_cross)
     if mode == "fixed" then return val end
     if mode == "fill" then return content_cross end
     if align == "stretch" then
@@ -231,7 +246,7 @@ local function resolve_cross(child, dir, content_cross, align, main_size)
     end
     -- 非 stretch 时取自然尺寸，但不超过交叉轴总尺寸
     if not child._intrinsic then
-        M.measure(child,
+        measure(child,
             (dir == "row") and main_size or nil,
             (dir == "row") and nil or main_size)
     end
@@ -255,9 +270,9 @@ end
 ---@param w number @宽度
 ---@param h number @高度
 ---@return LayoutBox @盒子信息
-function M.layout_fixed(node, x, y, w, h)
+local function layout_fixed(node, x, y, w, h)
     local style = node.style or {}
-    local pad = node._cached_padding or style_util.normalize_spacing(style.padding)
+    local pad = node._cached_padding or normalize_spacing(style.padding)
     node._cached_padding = pad
 
     node._box = {
@@ -301,7 +316,7 @@ function M.layout_fixed(node, x, y, w, h)
                 cross_offset = content_cross - cross_sz
             end
 
-            M.layout_fixed(child, node._box.content_x, node._box.content_y, main_sz, cross_sz)
+            layout_fixed(child, node._box.content_x, node._box.content_y, main_sz, cross_sz)
         end
     else
         -- 计算 justify 偏移
@@ -348,13 +363,14 @@ function M.layout_fixed(node, x, y, w, h)
                 ch = main_sz
             end
 
-            M.layout_fixed(child, cx, cy, cw, ch)
+            layout_fixed(child, cx, cy, cw, ch)
             cursor = cursor + main_sz + gap + extra_gap
         end
     end
 
     return node._box
 end
+M.layout_fixed = layout_fixed
 
 ---布局入口：在给定可用区域内计算节点尺寸并放置
 ---自动处理 margin、百分比、auto 回退逻辑
@@ -366,14 +382,14 @@ end
 ---@return LayoutBox @盒子信息
 function M.layout(node, avail_x, avail_y, avail_w, avail_h)
     local style = node.style or {}
-    local margin = node._cached_margin or style_util.normalize_spacing(style.margin)
+    local margin = node._cached_margin or normalize_spacing(style.margin)
     node._cached_margin = margin
 
     local outer_w = avail_w - margin[2] - margin[4]
     local outer_h = avail_h - margin[1] - margin[3]
 
-    local w, wmode = style_util.resolve_size(style.width, avail_w)
-    local h, hmode = style_util.resolve_size(style.height, avail_h)
+    local w, wmode = resolve_size(style.width, avail_w)
+    local h, hmode = resolve_size(style.height, avail_h)
 
     local box_w, box_h
 
@@ -382,8 +398,8 @@ function M.layout(node, avail_x, avail_y, avail_w, avail_h)
     elseif wmode == "fill" then
         box_w = outer_w
     else
-        local iw = M.measure(node, outer_w, outer_h)
-        box_w = math.min(iw, outer_w)
+        local iw = measure(node, outer_w, outer_h)
+        box_w = math_min(iw, outer_w)
     end
 
     if hmode == "fixed" then
@@ -391,11 +407,11 @@ function M.layout(node, avail_x, avail_y, avail_w, avail_h)
     elseif hmode == "fill" then
         box_h = outer_h
     else
-        local _, ih = M.measure(node, box_w, outer_h)
-        box_h = math.min(ih, outer_h)
+        local _, ih = measure(node, box_w, outer_h)
+        box_h = math_min(ih, outer_h)
     end
 
-    M.layout_fixed(node, avail_x + margin[4], avail_y + margin[1], box_w, box_h)
+    layout_fixed(node, avail_x + margin[4], avail_y + margin[1], box_w, box_h)
     return node._box
 end
 

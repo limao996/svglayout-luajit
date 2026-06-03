@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200">
-
-<rect x="0" y="0" width="400" fill="{{background}}" height="200"/>
-<text fill="#333" font-family="sans-serif" font-size="{{font_size}}" font-weight="bold" text-anchor="middle" x="200" y="14">{{text}}</text>
-</svg>

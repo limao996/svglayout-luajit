@@ -1,6 +1,15 @@
 ---@class svglayout.render
 local M = {}
 
+-- Localize globals for LuaJIT performance
+local type = type
+local tostring = tostring
+local tonumber = tonumber
+local string_format = string.format
+local string_match = string.match
+local table_insert = table.insert
+local table_concat = table.concat
+
 local core = require("svglayout.core")
 
 ---@class svglayout.RenderContext @渲染上下文
@@ -45,7 +54,7 @@ local function build_filter(style, id)
 
     local fid = "f_" .. id
     local parts = {
-        string.format(
+        string_format(
             '<filter id="%s" x="-50%%" y="-50%%" width="200%%" height="200%%" filterUnits="objectBoundingBox">',
             fid),
     }
@@ -59,11 +68,11 @@ local function build_filter(style, id)
         local opacity = s.opacity or 0.35
 
         -- 基于 SourceAlpha 生成阴影
-        parts[#parts + 1] = string.format(
+        parts[#parts + 1] = string_format(
             '<feGaussianBlur in="SourceAlpha" stdDeviation="%s" result="shadowBlur"/>', sblur)
-        parts[#parts + 1] = string.format(
+        parts[#parts + 1] = string_format(
             '<feOffset in="shadowBlur" dx="%s" dy="%s" result="shadowOffset"/>', dx, dy)
-        parts[#parts + 1] = string.format(
+        parts[#parts + 1] = string_format(
             '<feFlood flood-color="%s" flood-opacity="%s" result="shadowColor"/>',
             color, opacity)
         parts[#parts + 1] =
@@ -71,7 +80,7 @@ local function build_filter(style, id)
     end
 
     if has_blur then
-        parts[#parts + 1] = string.format(
+        parts[#parts + 1] = string_format(
             '<feGaussianBlur in="SourceGraphic" stdDeviation="%s" result="blurred"/>',
             tostring(style.blur))
     end
@@ -92,7 +101,7 @@ local function build_filter(style, id)
     end
 
     parts[#parts + 1] = "</filter>"
-    return table.concat(parts, "\n"), string.format("url(#%s)", fid)
+    return table_concat(parts, "\n"), string_format("url(#%s)", fid)
 end
 
 ---渲染节点为 SVG 字符串（调用节点的 _render 协议方法）
@@ -124,29 +133,30 @@ function M.render_box(node, inner_svg, ctx, opts)
 
     -- 构建滤镜
     local filter_def, filter_ref = build_filter(style, node_id)
-    if filter_def then table.insert(ctx.defs, filter_def) end
+    if filter_def then table_insert(ctx.defs, filter_def) end
 
     -- 构建裁剪路径
     local clip_ref
     if style.clip then
         local cid = "c_" .. node_id
         local rx = style.border_radius or 0
-        table.insert(ctx.defs, string.format(
+        table_insert(ctx.defs, string_format(
             '<clipPath id="%s"><rect x="%s" y="%s" width="%s" height="%s" rx="%s" ry="%s"/></clipPath>',
             cid, b.x, b.y, b.w, b.h, rx, rx))
-        clip_ref = string.format("url(#%s)", cid)
+        clip_ref = string_format("url(#%s)", cid)
     end
 
     -- 背景和边框矩形
     local bg_rect = ""
     local has_bg = style.background ~= nil
     local has_border = style.border ~= nil
+    local resolve_paint = M.resolve_paint
     if (not opts.skip_bg) and (has_bg or has_border) then
         local rect_attrs = {
             x = b.x, y = b.y, width = b.w, height = b.h,
             rx = style.border_radius, ry = style.border_radius,
-            fill = M.resolve_paint(style.background, ctx) or "none",
-            stroke = M.resolve_paint(style.border, ctx),
+            fill = resolve_paint(style.background, ctx) or "none",
+            stroke = resolve_paint(style.border, ctx),
             ["stroke-width"] = style.border_width,
         }
         bg_rect = "<rect " .. core.attrs_to_str(rect_attrs) .. "/>"
@@ -165,21 +175,21 @@ function M.render_box(node, inner_svg, ctx, opts)
             angle = rot.angle or 0
             local rc = rot.cx
             if type(rc) == "string" then
-                local pct = rc:match("^(%-?[%d%.]+)%%$")
+                local pct = string_match(rc, "^(%-?[%d%.]+)%%$")
                 cx = b.x + (pct and b.w * tonumber(pct) / 100 or 0)
             else
                 cx = b.x + (rc or b.w / 2)
             end
             local ry = rot.cy
             if type(ry) == "string" then
-                local pct = ry:match("^(%-?[%d%.]+)%%$")
+                local pct = string_match(ry, "^(%-?[%d%.]+)%%$")
                 cy = b.y + (pct and b.h * tonumber(pct) / 100 or 0)
             else
                 cy = b.y + (ry or b.h / 2)
             end
         end
-        transform = transform .. string.format(" rotate(%s, %s, %s)", tostring(angle), tostring(cx), tostring(cy))
-        transform = transform:match("^%s*(.-)%s*$")
+        transform = transform .. string_format(" rotate(%s, %s, %s)", tostring(angle), tostring(cx), tostring(cy))
+        transform = string_match(transform, "^%s*(.-)%s*$")
     end
     local transform_attr = (transform ~= "") and transform or nil
 
@@ -193,7 +203,7 @@ function M.render_box(node, inner_svg, ctx, opts)
             transform = transform_attr,
             opacity = style.opacity,
         }
-        return string.format("<g %s>\n%s\n%s\n</g>",
+        return string_format("<g %s>\n%s\n%s\n</g>",
             core.attrs_to_str(g_attrs),
             bg_rect,
             inner_svg)

@@ -1,6 +1,34 @@
 ---@class svglayout @主模块，提供声明式 SVG 布局和渲染能力
 local M             = {}
 
+-- LuaJIT 优化引导
+local jit_mod       = require("svglayout._jit")
+
+-- 全局函数本地化（LuaJIT 性能优化）
+local type          = type
+local pairs         = pairs
+local ipairs        = ipairs
+local tostring      = tostring
+local tonumber      = tonumber
+local setmetatable  = setmetatable
+local getmetatable  = getmetatable
+local assert        = assert
+local error         = error
+local require       = require
+local sformat       = string.format
+local sbyte         = string.byte
+local sgsub         = string.gsub
+local smatch        = string.match
+local sgmatch       = string.gmatch
+local ssub          = string.sub
+local tconcat       = table.concat
+local tinsert       = table.insert
+local tsort         = table.sort
+local math_min      = math.min
+local math_max      = math.max
+local math_floor    = math.floor
+local math_huge     = math.huge
+
 local core          = require("svglayout.core")
 local layout        = require("svglayout.layout")
 local render        = require("svglayout.render")
@@ -53,11 +81,11 @@ M.NinePatch         = require("svglayout.nine_patch")
 
 -- 拼装完整 SVG 文档
 local function wrap_svg(body, defs_list, w, h, viewBox)
-    local defs = #defs_list > 0 and ("<defs>" .. table.concat(defs_list, "\n") .. "</defs>") or ""
-    return string.format(
+    local defs = #defs_list > 0 and ("<defs>" .. tconcat(defs_list, "\n") .. "</defs>") or ""
+    return sformat(
         '<?xml version="1.0" encoding="UTF-8"?>\n' ..
         '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="%s">\n%s\n%s\n</svg>',
-        w, h, viewBox or string.format("0 0 %s %s", w, h), defs, body)
+        w, h, viewBox or sformat("0 0 %s %s", w, h), defs, body)
 end
 
 ---单页渲染：将组件树渲染为单个 SVG 文档
@@ -71,7 +99,7 @@ function M.render_svg(root, opts)
     local w = opts.width or (type(root_w) == "number" and root_w) or 800
     local h = opts.height
     if h == nil or h == "auto" then
-        layout.layout(root, 0, 0, w, math.huge)
+        layout.layout(root, 0, 0, w, math_huge)
         h = root._box.h
     else
         layout.layout(root, 0, 0, w, h)
@@ -93,9 +121,11 @@ function M.render_pages(root, opts)
     assert(type(h) == "number" and h > 0, "render_pages requires a numeric height")
 
     local pages = paginate.paginate(root, w, h)
+    local npages = #pages
     local out = {}
-    for i, pg in ipairs(pages) do
-        local ctx = { defs = {}, page = i, total_pages = #pages }
+    for i = 1, npages do
+        local pg = pages[i]
+        local ctx = { defs = {}, page = i, total_pages = npages }
         local body = render.render(pg, ctx)
         out[i] = wrap_svg(body, ctx.defs, w, h)
     end

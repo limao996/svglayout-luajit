@@ -1,7 +1,19 @@
 ---@class svglayout.nine_patch
 local M = {}
 
+-- Localize globals for LuaJIT performance
+local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
+local setmetatable, getmetatable, require, assert = setmetatable, getmetatable, require, assert
+local sformat, sbyte, sgsub, smatch, ssub, sgmatch = string.format, string.byte, string.gsub, string.match, string.sub, string.gmatch
+local tconcat, tinsert, tsort = table.concat, table.insert, table.sort
+local math_min, math_max, math_floor, math_ceil = math.min, math.max, math.floor, math.ceil
+local slower = string.lower
+
 local core = require("svglayout.core")
+
+-- Cache module function references
+local core_gen_id = core.gen_id
+local core_escape_xml = core.escape_xml
 
 ---@class svglayout.NinePatchConfig @九宫格配置
 ---@field href string @源图片 URL
@@ -39,7 +51,7 @@ local core = require("svglayout.core")
 ---@return number @数值
 local function resolve_pct(val, total)
     if type(val) == "string" then
-        local pct = val:match("^(%-?[%d%.]+)%%$")
+        local pct = smatch(val, "^(%-?[%d%.]+)%%$")
         if pct then
             return total * tonumber(pct) / 100
         end
@@ -61,16 +73,16 @@ function M.parse_config(config)
     local bottom = resolve_pct(config.bottom, src_h)
 
     if scale ~= 1 then
-        src_w = math.floor(src_w * scale + 0.5)
-        src_h = math.floor(src_h * scale + 0.5)
-        left = math.floor(left * scale + 0.5)
-        right = math.floor(right * scale + 0.5)
-        top = math.floor(top * scale + 0.5)
-        bottom = math.floor(bottom * scale + 0.5)
+        src_w = math_floor(src_w * scale + 0.5)
+        src_h = math_floor(src_h * scale + 0.5)
+        left = math_floor(left * scale + 0.5)
+        right = math_floor(right * scale + 0.5)
+        top = math_floor(top * scale + 0.5)
+        bottom = math_floor(bottom * scale + 0.5)
     end
 
-    local stretch_w = math.max(0, src_w - left - right)
-    local stretch_h = math.max(0, src_h - top - bottom)
+    local stretch_w = math_max(0, src_w - left - right)
+    local stretch_h = math_max(0, src_h - top - bottom)
 
     -- 行优先排列 9 个块：左上→上→右上→左→中→右→左下→下→右下
     local blocks = {
@@ -89,7 +101,7 @@ function M.parse_config(config)
     local block_repeat = {}
     if config.block_repeat then
         for k, v in pairs(config.block_repeat) do
-            block_repeat[k:lower()] = v
+            block_repeat[slower(k)] = v
         end
     end
 
@@ -130,8 +142,8 @@ function M.render(ctx, np, box, block_repeat_override)
     local fixed_w = b[1].sw + b[3].sw
     local fixed_h = b[1].sh + b[7].sh
 
-    local stretch_w_avail = math.max(0, bw - fixed_w)
-    local stretch_h_avail = math.max(0, bh - fixed_h)
+    local stretch_w_avail = math_max(0, bw - fixed_w)
+    local stretch_h_avail = math_max(0, bh - fixed_h)
 
     local stretchable_col_w = b[5].sw
     local stretchable_row_h = b[5].sh
@@ -150,11 +162,11 @@ function M.render(ctx, np, box, block_repeat_override)
     local row_h = { target_h0, target_h1, target_h2 }
 
     local repeat_override = block_repeat_override or {}
-    local escaped_href = core.escape_xml(np.href)
+    local escaped_href = core_escape_xml(np.href)
 
     for idx = 1, 9 do
         local block = b[idx]
-        local row = math.ceil(idx / 3)
+        local row = math_ceil(idx / 3)
         local col = ((idx - 1) % 3) + 1
 
         local tx = col_x[col]
@@ -169,7 +181,7 @@ function M.render(ctx, np, box, block_repeat_override)
 
             if (block.stretch_x or block.stretch_y) and repeat_mode ~= "no-repeat" then
                 -- 重复模式：使用 <pattern> 平铺
-                local pattern_id = core.gen_id("np")
+                local pattern_id = core_gen_id("np")
                 local tile_w, tile_h
 
                 if repeat_mode == "repeat" then
@@ -187,25 +199,25 @@ function M.render(ctx, np, box, block_repeat_override)
                 end
 
                 local pat_clip_id = "pc_" .. pattern_id
-                table.insert(defs, string.format(
+                tinsert(defs, sformat(
                     '<clipPath id="%s"><rect x="0" y="0" width="%s" height="%s"/></clipPath>',
                     pat_clip_id, tostring(tile_w), tostring(tile_h)))
 
-                local pat_def = string.format(
+                local pat_def = sformat(
                     '<pattern id="%s" width="%s" height="%s" patternUnits="userSpaceOnUse">',
                     pattern_id, tostring(tile_w), tostring(tile_h))
-                pat_def = pat_def .. string.format(
+                pat_def = pat_def .. sformat(
                     '<g clip-path="url(#%s)">', pat_clip_id)
 
                 if repeat_mode == "repeat" then
-                    pat_def = pat_def .. string.format(
+                    pat_def = pat_def .. sformat(
                         '<image href="%s" x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none"/>',
                         escaped_href,
                         tostring(-(block.sx + 1)), tostring(-(block.sy + 1)),
                         tostring(src_w), tostring(src_h))
                 elseif repeat_mode == "repeat-x" then
                     local scale_y = th / block.sh
-                    pat_def = pat_def .. string.format(
+                    pat_def = pat_def .. sformat(
                         '<image href="%s" x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none"/>',
                         escaped_href,
                         tostring(-(block.sx + 1)),
@@ -214,7 +226,7 @@ function M.render(ctx, np, box, block_repeat_override)
                         tostring(src_h * scale_y))
                 elseif repeat_mode == "repeat-y" then
                     local scale_x = tw / block.sw
-                    pat_def = pat_def .. string.format(
+                    pat_def = pat_def .. sformat(
                         '<image href="%s" x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none"/>',
                         escaped_href,
                         tostring(-(block.sx + 1) * scale_x),
@@ -222,7 +234,7 @@ function M.render(ctx, np, box, block_repeat_override)
                         tostring(src_w * scale_x),
                         tostring(src_h))
                 else
-                    pat_def = pat_def .. string.format(
+                    pat_def = pat_def .. sformat(
                         '<image href="%s" x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none"/>',
                         escaped_href,
                         tostring(-(block.sx + 1)), tostring(-(block.sy + 1)),
@@ -230,18 +242,18 @@ function M.render(ctx, np, box, block_repeat_override)
                 end
 
                 pat_def = pat_def .. '</g></pattern>'
-                table.insert(defs, pat_def)
+                tinsert(defs, pat_def)
 
-                parts[#parts + 1] = string.format(
+                parts[#parts + 1] = sformat(
                     '<rect x="%s" y="%s" width="%s" height="%s" fill="url(#%s)"/>',
                     tostring(tx), tostring(ty),
                     tostring(tw), tostring(th),
                     pattern_id)
             else
                 -- 拉伸模式：clip-path 裁剪源图对应区域
-                local clip_id = core.gen_id("np_clip")
+                local clip_id = core_gen_id("np_clip")
                 local cid = "c_" .. clip_id
-                table.insert(defs, string.format(
+                tinsert(defs, sformat(
                     '<clipPath id="%s"><rect x="%s" y="%s" width="%s" height="%s"/></clipPath>',
                     cid, tostring(tx), tostring(ty), tostring(tw), tostring(th)))
 
@@ -252,7 +264,7 @@ function M.render(ctx, np, box, block_repeat_override)
                 local img_w = src_w * scale_x
                 local img_h = src_h * scale_y
 
-                parts[#parts + 1] = string.format(
+                parts[#parts + 1] = sformat(
                     '<g clip-path="url(#%s)"><image href="%s" x="%s" y="%s" width="%s" height="%s" preserveAspectRatio="none"/></g>',
                     cid, escaped_href,
                     tostring(img_x), tostring(img_y),
@@ -261,7 +273,7 @@ function M.render(ctx, np, box, block_repeat_override)
         end
     end
 
-    return table.concat(parts, "\n")
+    return tconcat(parts, "\n")
 end
 
 return M

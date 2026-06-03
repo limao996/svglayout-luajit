@@ -1,6 +1,28 @@
 ---@class svglayout.components
 local M = {}
 
+-- LuaJIT 优化：局部化所有全局变量，避免重复查 _G
+local type = type
+local pairs = pairs
+local ipairs = ipairs
+local tostring = tostring
+local tonumber = tonumber
+local setmetatable = setmetatable
+local getmetatable = getmetatable
+local require = require
+local str_format = string.format
+local str_byte = string.byte
+local str_gsub = string.gsub
+local str_match = string.match
+local str_sub = string.sub
+local tbl_concat = table.concat
+local tbl_insert = table.insert
+local tbl_sort = table.sort
+local math_min = math.min
+local math_max = math.max
+local math_floor = math.floor
+local tbl_new = table.new
+
 local core = require("svglayout.core")
 local render = require("svglayout.render")
 local layout = require("svglayout.layout")
@@ -8,6 +30,22 @@ local measure = require("svglayout.text_measure")
 local style_util = require("svglayout.style")
 local variable = require("svglayout.variable")
 local nine_patch = require("svglayout.nine_patch")
+
+-- 模块函数引用缓存（避免闭包反复查找）
+local _escape_xml = core.escape_xml
+local _attrs_to_str = core.attrs_to_str
+local _gen_id = core.gen_id
+local _shallow_copy = core.shallow_copy
+local _render = render.render
+local _render_box = render.render_box
+local _resolve_paint = render.resolve_paint
+local _measure = layout.measure
+local _layout_fixed = layout.layout_fixed
+local _normalize_spacing = style_util.normalize_spacing
+local _extend = style_util.extend
+local _resolve_numeric = variable.resolve_numeric
+local _text_width = measure.text_width
+local _wrap = measure.wrap
 
 ---@alias ComponentNode table @组件节点（含 style、children、_measure、_render 等字段）
 
@@ -34,17 +72,17 @@ end
 
 ---创建节点对象
 ---若 style 是 Style 实例，自动物化为纯样式表
----@param type string @节点类型
+---@param typ string @节点类型
 ---@param props table @属性表
 ---@return ComponentNode
-local function make_node(type, props)
+local function make_node(typ, props)
     local style = materialize_style(props.style)
     return {
-        type = type,
+        type = typ,
         style = style,
         children = props.children or {},
         props = props,
-        _id = core.gen_id(type),
+        _id = _gen_id(typ),
     }
 end
 
@@ -58,7 +96,7 @@ local function box_split(self, avail_h)
     local b = self._box
     if not b or not b.content_w then return nil, self end
     local s = self.style
-    local pad = style_util.normalize_spacing(s.padding)
+    local pad = _normalize_spacing(s.padding)
     local gap = s.gap or 0
     local dir = s.direction or "column"
     if dir ~= "column" then return nil, self end
@@ -66,35 +104,38 @@ local function box_split(self, avail_h)
     local content_h = avail_h - pad[1] - pad[3]
     if content_h <= 0 then return nil, self end
 
-    local first_children = {}
-    local rest_children = {}
+    local n_children = #self.children
+    -- 预分配容量（LuaJIT table.new）
+    local first_children = tbl_new(n_children, 0)
+    local rest_children = tbl_new(n_children, 0)
     local used = 0
 
-    for i, c in ipairs(self.children) do
-        local _, ch = layout.measure(c, b.content_w, nil)
+    for i = 1, n_children do
+        local c = self.children[i]
+        local _, ch = _measure(c, b.content_w, nil)
         local need_gap = (#first_children > 0) and gap or 0
 
         if used + need_gap + ch <= content_h then
-            table.insert(first_children, c)
+            tbl_insert(first_children, c)
             used = used + need_gap + ch
         elseif c._splittable and c._split then
             local avail = content_h - used - need_gap
             if avail > 0 then
-                layout.layout_fixed(c, 0, 0, b.content_w, avail)
+                _layout_fixed(c, 0, 0, b.content_w, avail)
                 local first, rest = c:_split(avail)
-                if first then table.insert(first_children, first) end
-                if rest then table.insert(rest_children, rest) end
+                if first then tbl_insert(first_children, first) end
+                if rest then tbl_insert(rest_children, rest) end
             else
-                table.insert(rest_children, c)
+                tbl_insert(rest_children, c)
             end
-            for j = i + 1, #self.children do
-                table.insert(rest_children, self.children[j])
+            for j = i + 1, n_children do
+                tbl_insert(rest_children, self.children[j])
             end
             break
         else
-            table.insert(rest_children, c)
-            for j = i + 1, #self.children do
-                table.insert(rest_children, self.children[j])
+            tbl_insert(rest_children, c)
+            for j = i + 1, n_children do
+                tbl_insert(rest_children, self.children[j])
             end
             break
         end
@@ -102,11 +143,11 @@ local function box_split(self, avail_h)
 
     if #first_children == 0 then return nil, self end
 
-    local first = M.PageContainer { style = core.shallow_copy(s), children = first_children }
+    local first = M.PageContainer { style = _shallow_copy(s), children = first_children }
     first._box = { content_w = self._box.content_w }
     local rest = nil
     if #rest_children > 0 then
-        rest = M.PageContainer { style = core.shallow_copy(s), children = rest_children }
+        rest = M.PageContainer { style = _shallow_copy(s), children = rest_children }
         rest._box = { content_w = self._box.content_w }
     end
     return first, rest
@@ -119,12 +160,18 @@ function M.Box(props)
     props = props or {}
     local node = make_node("box", props)
 
+    -- 缓存闭包 upvalue（跨所有 Box 实例共享）
+    local _r = _render
+    local _rb = _render_box
+    local _tc = tbl_concat
+
     function node:_render(ctx)
         local parts = {}
-        for _, c in ipairs(self.children) do
-            parts[#parts + 1] = render.render(c, ctx)
+        local ch = self.children
+        for i = 1, #ch do
+            parts[i] = _r(ch[i], ctx)
         end
-        return render.render_box(self, table.concat(parts, "\n"), ctx)
+        return _rb(self, _tc(parts, "\n"), ctx)
     end
     return node
 end
@@ -146,12 +193,22 @@ function M.Text(props)
     local node = make_node("text", props)
     node.text = props.text or ""
 
+    -- 缓存闭包 upvalue
+    local _rn = _resolve_numeric
+    local _tw = _text_width
+    local _ts = tostring
+    local _rp = _resolve_paint
+    local _ats = _attrs_to_str
+    local _ex = _escape_xml
+    local _rb = _render_box
+    local _sf = str_format
+
     function node:_measure(hint_w, hint_h)
         local s = self.style
-        local fs = variable.resolve_numeric(s.font_size, 14)
-        local txt = tostring(self.text)
-        local tw = measure.text_width(txt, fs)
-        local th = fs * variable.resolve_numeric(s.line_height, 1.2)
+        local fs = _rn(s.font_size, 14)
+        local txt = _ts(self.text)
+        local tw = _tw(txt, fs)
+        local th = fs * _rn(s.line_height, 1.2)
         return tw, th
     end
 
@@ -159,7 +216,7 @@ function M.Text(props)
         local b = self._box
         local s = self.style
         local fs = s.font_size or 14
-        local fs_calc = variable.resolve_numeric(s.font_size, 14)
+        local fs_calc = _rn(s.font_size, 14)
         local anchor, tx = core.compute_text_alignment(s.text_align, b.content_x, b.content_w)
         local ty = b.content_y + fs_calc
         local attrs = {
@@ -167,13 +224,13 @@ function M.Text(props)
             ["font-family"] = s.font_family or "sans-serif",
             ["font-size"] = fs,
             ["font-weight"] = s.font_weight,
-            fill = render.resolve_paint(s.color or s.fill, ctx) or "#000",
+            fill = _rp(s.color or s.fill, ctx) or "#000",
             ["text-anchor"] = anchor,
         }
-        local inner = string.format("<text %s>%s</text>",
-            core.attrs_to_str(attrs), core.escape_xml(self.text))
+        local inner = _sf("<text %s>%s</text>",
+            _ats(attrs), _ex(self.text))
         local skip = (s.background == nil) and (s.border == nil)
-        return render.render_box(self, inner, ctx, { skip_bg = skip })
+        return _rb(self, inner, ctx, { skip_bg = skip })
     end
     return node
 end
@@ -198,12 +255,28 @@ function M.TextBlock(props)
     node.line_height = props.line_height or 1.4
     node._splittable = true
 
+    -- 缓存闭包 upvalue（跨 TextBlock 所有实例共享）
+    local _rn = _resolve_numeric
+    local _tw = _text_width
+    local _wr = _wrap
+    local _ts = tostring
+    local _mm = math_min
+    local _mx = math_max
+    local _mf = math_floor
+    local _tc = tbl_concat
+    local _sc = _shallow_copy
+    local _rp = _resolve_paint
+    local _ats = _attrs_to_str
+    local _ex = _escape_xml
+    local _rb = _render_box
+    local _sf = str_format
+
     -- 计算换行，结果缓存在 self._lines
     local function compute_lines(self, content_w)
-        local fs = variable.resolve_numeric(self.style.font_size, 14)
-        local txt = tostring(self.text)
+        local fs = _rn(self.style.font_size, 14)
+        local txt = _ts(self.text)
         if content_w and content_w > 0 then
-            self._lines = measure.wrap(txt, content_w, fs)
+            self._lines = _wr(txt, content_w, fs)
         else
             self._lines = { txt }
         end
@@ -212,18 +285,19 @@ function M.TextBlock(props)
     end
 
     function node:_measure(hint_w, hint_h)
-        local fs = variable.resolve_numeric(self.style.font_size, 14)
-        local txt = tostring(self.text)
+        local fs = _rn(self.style.font_size, 14)
+        local txt = _ts(self.text)
         if hint_w and hint_w > 0 then
             compute_lines(self, hint_w)
             local maxw = 0
-            for _, ln in ipairs(self._lines) do
-                local lw = measure.text_width(ln, fs)
+            local lines = self._lines
+            for i = 1, #lines do
+                local lw = _tw(lines[i], fs)
                 if lw > maxw then maxw = lw end
             end
-            return math.min(maxw, hint_w), #self._lines * self._line_h
+            return _mm(maxw, hint_w), #self._lines * self._line_h
         else
-            local w = measure.text_width(txt, fs)
+            local w = _tw(txt, fs)
             return w, fs * self.line_height
         end
     end
@@ -234,23 +308,27 @@ function M.TextBlock(props)
         if not self._lines or self._last_cw ~= b.content_w then
             compute_lines(self, b.content_w)
         end
-        local fit = math.floor(avail_h / self._line_h)
+        local fit = _mf(avail_h / self._line_h)
         if fit <= 0 then return nil, self end
         if fit >= #self._lines then return self, nil end
 
-        local first_lines, rest_lines = {}, {}
-        for i, ln in ipairs(self._lines) do
-            if i <= fit then first_lines[#first_lines + 1] = ln
-            else rest_lines[#rest_lines + 1] = ln end
+        local nlines = #self._lines
+        local first_lines, rest_lines = tbl_new(nlines, 0), tbl_new(nlines, 0)
+        local lines = self._lines
+        for i = 1, fit do
+            first_lines[i] = lines[i]
+        end
+        for i = fit + 1, nlines do
+            rest_lines[i - fit] = lines[i]
         end
         return M.TextBlock {
-            text = table.concat(first_lines, "\n"),
+            text = _tc(first_lines, "\n"),
             line_height = self.line_height,
-            style = core.shallow_copy(self.style),
+            style = _sc(self.style),
         }, M.TextBlock {
-            text = table.concat(rest_lines, "\n"),
+            text = _tc(rest_lines, "\n"),
             line_height = self.line_height,
-            style = core.shallow_copy(self.style),
+            style = _sc(self.style),
         }
     end
 
@@ -258,26 +336,29 @@ function M.TextBlock(props)
         local b = self._box
         local s = self.style
         local fs = s.font_size or 14
-        local fs_calc = variable.resolve_numeric(s.font_size, 14)
+        local fs_calc = _rn(s.font_size, 14)
         if not self._lines or self._last_cw ~= b.content_w then
             compute_lines(self, b.content_w)
         end
         local anchor, tx = core.compute_text_alignment(s.text_align, b.content_x, b.content_w)
 
-        local parts = { string.format(
+        local parts = tbl_new(#self._lines + 2, 0)
+        parts[1] = _sf(
             '<text font-family="%s" font-size="%s" fill="%s" text-anchor="%s"%s>',
             s.font_family or "sans-serif", fs,
-            render.resolve_paint(s.color or s.fill, ctx) or "#000", anchor,
-            s.font_weight and (' font-weight="' .. s.font_weight .. '"') or "") }
-        for i, line in ipairs(self._lines) do
-            local ty = b.content_y + fs_calc + (i - 1) * self._line_h
-            parts[#parts + 1] = string.format(
+            _rp(s.color or s.fill, ctx) or "#000", anchor,
+            s.font_weight and (' font-weight="' .. s.font_weight .. '"') or "")
+        local lines = self._lines
+        local line_h = self._line_h
+        for i = 1, #lines do
+            local ty = b.content_y + fs_calc + (i - 1) * line_h
+            parts[i + 1] = _sf(
                 '<tspan x="%s" y="%s">%s</tspan>',
-                tx, ty, core.escape_xml(line))
+                tx, ty, _ex(lines[i]))
         end
-        parts[#parts + 1] = "</text>"
+        parts[#lines + 2] = "</text>"
         local skip = (s.background == nil) and (s.border == nil)
-        return render.render_box(self, table.concat(parts), ctx, { skip_bg = skip })
+        return _rb(self, _tc(parts), ctx, { skip_bg = skip })
     end
     return node
 end
@@ -303,17 +384,22 @@ function M.Rect(props)
     props = props or {}
     local node = make_node("rect", props)
     node._measure = shape_measure
+
+    local _rp = _resolve_paint
+    local _ats = _attrs_to_str
+    local _rb = _render_box
+
     function node:_render(ctx)
         local b = self._box; local s = self.style
         local attrs = {
             x = b.x, y = b.y, width = b.w, height = b.h,
             rx = s.border_radius, ry = s.border_radius,
-            fill = render.resolve_paint(s.fill, ctx) or "#000",
-            stroke = render.resolve_paint(s.stroke, ctx),
+            fill = _rp(s.fill, ctx) or "#000",
+            stroke = _rp(s.stroke, ctx),
             ["stroke-width"] = s.stroke_width,
         }
-        local inner = "<rect " .. core.attrs_to_str(attrs) .. "/>"
-        return render.render_box(self, inner, ctx, { skip_bg = true })
+        local inner = "<rect " .. _ats(attrs) .. "/>"
+        return _rb(self, inner, ctx, { skip_bg = true })
     end
     return node
 end
@@ -329,6 +415,12 @@ end
 function M.Circle(props)
     props = props or {}
     local node = make_node("circle", props)
+
+    local _rp = _resolve_paint
+    local _ats = _attrs_to_str
+    local _rb = _render_box
+    local _mm = math_min
+
     node._measure = function(self)
         local s = self.style
         local d = 0
@@ -339,15 +431,15 @@ function M.Circle(props)
     end
     function node:_render(ctx)
         local b = self._box; local s = self.style
-        local r = props.r or math.min(b.w, b.h) / 2
+        local r = props.r or _mm(b.w, b.h) / 2
         local attrs = {
             cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = r,
-            fill = render.resolve_paint(s.fill, ctx) or "#000",
-            stroke = render.resolve_paint(s.stroke, ctx),
+            fill = _rp(s.fill, ctx) or "#000",
+            stroke = _rp(s.stroke, ctx),
             ["stroke-width"] = s.stroke_width,
         }
-        local inner = "<circle " .. core.attrs_to_str(attrs) .. "/>"
-        return render.render_box(self, inner, ctx, { skip_bg = true })
+        local inner = "<circle " .. _ats(attrs) .. "/>"
+        return _rb(self, inner, ctx, { skip_bg = true })
     end
     return node
 end
@@ -366,16 +458,21 @@ function M.Line(props)
     props = props or {}
     local node = make_node("line", props)
     node._measure = shape_measure
+
+    local _rp = _resolve_paint
+    local _ats = _attrs_to_str
+    local _rb = _render_box
+
     function node:_render(ctx)
         local b = self._box; local s = self.style
         local attrs = {
             x1 = props.x1 or b.x, y1 = props.y1 or b.y,
             x2 = props.x2 or (b.x + b.w), y2 = props.y2 or (b.y + b.h),
-            stroke = render.resolve_paint(s.stroke, ctx) or "#000",
+            stroke = _rp(s.stroke, ctx) or "#000",
             ["stroke-width"] = s.stroke_width or 1,
         }
-        local inner = "<line " .. core.attrs_to_str(attrs) .. "/>"
-        return render.render_box(self, inner, ctx, { skip_bg = true })
+        local inner = "<line " .. _ats(attrs) .. "/>"
+        return _rb(self, inner, ctx, { skip_bg = true })
     end
     return node
 end
@@ -391,16 +488,21 @@ function M.Path(props)
     props = props or {}
     local node = make_node("path", props)
     node._measure = shape_measure
+
+    local _rp = _resolve_paint
+    local _ats = _attrs_to_str
+    local _rb = _render_box
+
     function node:_render(ctx)
         local s = self.style
         local attrs = {
             d = props.d,
-            fill = render.resolve_paint(s.fill, ctx) or "none",
-            stroke = render.resolve_paint(s.stroke, ctx),
+            fill = _rp(s.fill, ctx) or "none",
+            stroke = _rp(s.stroke, ctx),
             ["stroke-width"] = s.stroke_width,
         }
-        local inner = "<path " .. core.attrs_to_str(attrs) .. "/>"
-        return render.render_box(self, inner, ctx, { skip_bg = true })
+        local inner = "<path " .. _ats(attrs) .. "/>"
+        return _rb(self, inner, ctx, { skip_bg = true })
     end
     return node
 end
@@ -414,12 +516,18 @@ end
 function M.Group(props)
     props = props or {}
     local node = make_node("group", props)
+
+    local _r = _render
+    local _rb = _render_box
+    local _tc = tbl_concat
+
     function node:_render(ctx)
         local parts = {}
-        for _, c in ipairs(self.children) do
-            parts[#parts + 1] = render.render(c, ctx)
+        local ch = self.children
+        for i = 1, #ch do
+            parts[i] = _r(ch[i], ctx)
         end
-        return render.render_box(self, table.concat(parts, "\n"), ctx, { skip_bg = true })
+        return _rb(self, _tc(parts, "\n"), ctx, { skip_bg = true })
     end
     return node
 end
@@ -434,9 +542,12 @@ function M.Raw(props)
     local node = make_node("raw", props)
     node.svg = props.svg or ""
     node._measure = shape_measure
+
+    local _rb = _render_box
+
     function node:_render(ctx)
         local skip = (self.style.background == nil) and (self.style.border == nil)
-        return render.render_box(self, self.svg, ctx, { skip_bg = skip })
+        return _rb(self, self.svg, ctx, { skip_bg = skip })
     end
     return node
 end
@@ -471,13 +582,16 @@ function M.Image(props)
         end
     end
 
+    local _ats = _attrs_to_str
+    local _rb = _render_box
+
     function node:_render(ctx)
         local b = self._box
 
         if parsed_np then
             local inner = nine_patch.render(ctx, parsed_np, b, props.nine_patch_repeat)
             local skip = (self.style.background == nil) and (self.style.border == nil)
-            return render.render_box(self, inner, ctx, { skip_bg = skip })
+            return _rb(self, inner, ctx, { skip_bg = skip })
         end
 
         local attrs = {
@@ -485,9 +599,9 @@ function M.Image(props)
             href = props.href,
             preserveAspectRatio = props.preserve_aspect_ratio or "xMidYMid meet",
         }
-        local inner = "<image " .. core.attrs_to_str(attrs) .. "/>"
+        local inner = "<image " .. _ats(attrs) .. "/>"
         local skip = (self.style.background == nil) and (self.style.border == nil)
-        return render.render_box(self, inner, ctx, { skip_bg = skip })
+        return _rb(self, inner, ctx, { skip_bg = skip })
     end
     return node
 end
@@ -500,7 +614,7 @@ end
 function M.Row(props)
     props = props or {}
     local base_style = { direction = "row" }
-    props.style = style_util.extend(base_style, props.style or {})
+    props.style = _extend(base_style, props.style or {})
     return M.Box(props)
 end
 
@@ -510,7 +624,7 @@ end
 function M.Column(props)
     props = props or {}
     local base_style = { direction = "column" }
-    props.style = style_util.extend(base_style, props.style or {})
+    props.style = _extend(base_style, props.style or {})
     return M.Box(props)
 end
 
@@ -521,7 +635,7 @@ end
 function M.ZStack(props)
     props = props or {}
     local base_style = { direction = "stack" }
-    props.style = style_util.extend(base_style, props.style or {})
+    props.style = _extend(base_style, props.style or {})
     return M.Box(props)
 end
 
@@ -532,7 +646,7 @@ end
 function M.PageContainer(props)
     props = props or {}
     local base_style = { direction = "column" }
-    props.style = style_util.extend(base_style, props.style or {})
+    props.style = _extend(base_style, props.style or {})
     local node = M.Box(props)
     node._splittable = true
     node._split = box_split
@@ -545,7 +659,7 @@ end
 function M.Spacer(props)
     props = props or {}
     local base_style = { flex = 1 }
-    props.style = style_util.extend(base_style, props.style or {})
+    props.style = _extend(base_style, props.style or {})
     return M.Box(props)
 end
 
@@ -572,7 +686,7 @@ function M.Divider(props)
     else
         base_style = { height = thickness, width = "fill", background = color, margin = margin }
     end
-    props.style = style_util.extend(base_style, props.style or {})
+    props.style = _extend(base_style, props.style or {})
     return M.Box(props)
 end
 

@@ -1,8 +1,21 @@
 ---@class svglayout.paginate
 local M = {}
 
+-- Localize globals for LuaJIT performance
+local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
+local setmetatable, getmetatable, require, assert = setmetatable, getmetatable, require, assert
+local sformat, sbyte, sgsub, smatch, ssub, sgmatch = string.format, string.byte, string.gsub, string.match, string.sub, string.gmatch
+local tconcat, tinsert, tsort = table.concat, table.insert, table.sort
+local math_min, math_max, math_floor, math_ceil = math.min, math.max, math.floor, math.ceil
+
 local layout = require("svglayout.layout")
 local core = require("svglayout.core")
+
+-- Cache module function references
+local layout_layout = layout.layout
+local layout_measure = layout.measure
+local layout_layout_fixed = layout.layout_fixed
+local core_gen_id = core.gen_id
 
 ---@class svglayout.PageNode @分页生成的页面节点
 ---@field type string @节点类型
@@ -26,7 +39,7 @@ local function measure_child_height(child, content_w)
             return tonumber(s.height) ---@type number
         end
     end
-    local _, ih = layout.measure(child, content_w, nil)
+    local _, ih = layout_measure(child, content_w, nil)
     return ih
 end
 
@@ -40,13 +53,13 @@ end
 function M.paginate(root, page_w, page_h)
     local style = root.style or {}
     if (style.direction or "column") ~= "column" then
-        layout.layout(root, 0, 0, page_w, page_h)
+        layout_layout(root, 0, 0, page_w, page_h)
         return { root }
     end
 
     local saved_h = style.height
     style.height = page_h
-    layout.layout(root, 0, 0, page_w, page_h)
+    layout_layout(root, 0, 0, page_w, page_h)
     style.height = saved_h
 
     local content_w = root._box.content_w
@@ -59,20 +72,23 @@ function M.paginate(root, page_w, page_h)
             type = root.type,
             style = root.style,
             children = children,
-            _id = core.gen_id("page"),
+            _id = core_gen_id("page"),
             _render = root._render,
         }
     end
 
     -- 第一遍扫描：测量所有子节点高度
     local child_heights = {}
-    for i, c in ipairs(root.children) do
-        child_heights[i] = measure_child_height(c, content_w)
+    local root_children = root.children
+    local n_root = #root_children
+    for i = 1, n_root do
+        child_heights[i] = measure_child_height(root_children[i], content_w)
     end
 
     -- 识别首/末位"大节点"（高度超过页高的节点）
     local first_big, last_big
-    for i, ch in ipairs(child_heights) do
+    for i = 1, n_root do
+        local ch = child_heights[i]
         if ch > max_h then
             if not first_big then first_big = i end
             last_big = i
@@ -81,7 +97,7 @@ function M.paginate(root, page_w, page_h)
 
     -- 没有大节点：所有子节点一页装下
     if not first_big then
-        return { make_page(root.children) }
+        return { make_page(root_children) }
     end
 
     -- 构建 pre_fixed：首个大节点之前，逐级检查能否装下
@@ -91,7 +107,7 @@ function M.paginate(root, page_w, page_h)
         local ch = child_heights[i]
         local need_gap = (#pre_fixed > 0) and gap or 0
         if pre_total + need_gap + ch <= max_h then
-            table.insert(pre_fixed, root.children[i])
+            tinsert(pre_fixed, root_children[i])
             pre_total = pre_total + need_gap + ch
         else
             first_big = i
@@ -102,16 +118,16 @@ function M.paginate(root, page_w, page_h)
     -- 构建 overflow：从 first_big 到 last_big
     local overflow = {}
     for i = first_big, last_big do
-        table.insert(overflow, root.children[i])
+        tinsert(overflow, root_children[i])
     end
 
     -- 构建 post_fixed：末位大节点之后
     local post_fixed = {}
     local post_total = 0
-    for i = last_big + 1, #root.children do
+    for i = last_big + 1, n_root do
         local ch = child_heights[i]
         local need_gap = (#post_fixed > 0) and gap or 0
-        table.insert(post_fixed, root.children[i])
+        tinsert(post_fixed, root_children[i])
         post_total = post_total + need_gap + ch
     end
 
@@ -122,8 +138,8 @@ function M.paginate(root, page_w, page_h)
 
     -- 溢出区太小则将 post_fixed 退回 overflow
     if overflow_avail <= 0 and #post_fixed > 0 then
-        for _, c in ipairs(post_fixed) do
-            table.insert(overflow, c)
+        for j = 1, #post_fixed do
+            tinsert(overflow, post_fixed[j])
         end
         post_fixed = {}
         post_total = 0
@@ -132,7 +148,7 @@ function M.paginate(root, page_w, page_h)
     end
 
     if overflow_avail <= 0 then
-        overflow_avail = math.max(max_h * 0.5, 1)
+        overflow_avail = math_max(max_h * 0.5, 1)
     end
 
     -- 分页处理 overflow 队列
@@ -143,14 +159,14 @@ function M.paginate(root, page_w, page_h)
     local function flush()
         if #current > 0 then
             local page_children = {}
-            for _, fc in ipairs(pre_fixed) do
-                table.insert(page_children, fc)
+            for j = 1, #pre_fixed do
+                tinsert(page_children, pre_fixed[j])
             end
-            for _, cc in ipairs(current) do
-                table.insert(page_children, cc)
+            for j = 1, #current do
+                tinsert(page_children, current[j])
             end
-            for _, pc in ipairs(post_fixed) do
-                table.insert(page_children, pc)
+            for j = 1, #post_fixed do
+                tinsert(page_children, post_fixed[j])
             end
             pages[#pages + 1] = make_page(page_children)
             current = {}
@@ -159,7 +175,9 @@ function M.paginate(root, page_w, page_h)
     end
 
     local queue = {}
-    for _, c in ipairs(overflow) do queue[#queue + 1] = c end
+    for j = 1, #overflow do
+        queue[#queue + 1] = overflow[j]
+    end
 
     local i = 1
     while i <= #queue do
@@ -178,7 +196,7 @@ function M.paginate(root, page_w, page_h)
             if avail <= 0 then
                 flush()
             else
-                layout.layout_fixed(child, 0, 0, content_w, avail)
+                layout_layout_fixed(child, 0, 0, content_w, avail)
                 local first, rest = child:_split(avail)
                 if first then
                     current[#current + 1] = first
@@ -204,11 +222,12 @@ function M.paginate(root, page_w, page_h)
     flush()
 
     -- 对每页重新布局
-    for _, pg in ipairs(pages) do
+    for j = 1, #pages do
+        local pg = pages[j]
         local s = pg.style
         local saved_h = s and s.height
         if s then s.height = page_h end
-        layout.layout(pg, 0, 0, page_w, page_h)
+        layout_layout(pg, 0, 0, page_w, page_h)
         if s then s.height = saved_h end
     end
 
