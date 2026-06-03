@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="550" height="326.4" viewBox="0 0 550 326.4">
+
+<rect x="0" y="0" width="550" fill="#f5f5f5" height="326.4"/>
+<text fill="#333" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle" x="275" y="38">Divider separates content</text>
+<rect fill="#fff" height="120" rx="6" ry="6" width="510" x="20" y="57.6"/>
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="32" y="83.6" fill="#333">Section A</text>
+<rect x="32" y="92.4" width="486" fill="#e0e0e0" height="1"/>
+
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="32" y="113.4" fill="#333">Section B</text>
+<rect x="32" y="122.2" width="486" fill="#e74c3c" height="2"/>
+
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="32" y="144.2" fill="#333">Section C</text>
+<rect x="32" y="153" width="2" fill="#3498db" height="12.6"/>
+
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="20" y="207.6" fill="#555">ZStack layers children on top of each other</text>
+<rect fill="#e3f2fd" height="80" rx="12" ry="12" width="240" x="20" y="226.4"/>
+<text fill="#1565c0" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle" x="140" y="244.4">Overlaid Text</text>
+</svg>

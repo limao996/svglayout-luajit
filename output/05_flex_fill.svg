@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="550" height="360.4" viewBox="0 0 550 360.4">
+
+<rect x="0" y="0" width="550" fill="#f5f5f5" height="360.4"/>
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="20" y="34" fill="#555">flex weights: 1 : 2 : 1</text>
+<rect fill="#fff" height="40" rx="6" ry="6" width="510" x="20" y="52.8"/>
+<rect fill="#e74c3c" height="24" rx="4" ry="4" width="121.5" x="28" y="60.8"/>
+
+<rect fill="#3498db" height="24" rx="4" ry="4" width="243" x="153.5" y="60.8"/>
+
+<rect fill="#2ecc71" height="24" rx="4" ry="4" width="121.5" x="400.5" y="60.8"/>
+
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="20" y="122.8" fill="#555">fill width / percentage width</text>
+<rect fill="#fff" height="100" rx="6" ry="6" width="510" x="20" y="141.6"/>
+<rect fill="#9b59b6" height="24" rx="4" ry="4" width="494" x="28" y="149.6"/>
+
+<rect fill="#e67e22" height="24" rx="4" ry="4" width="296.4" x="28" y="179.6"/>
+
+<rect fill="#1abc9c" height="24" rx="4" ry="4" width="148.2" x="28" y="209.6"/>
+
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="20" y="271.6" fill="#555">margin spacing between elements</text>
+<rect fill="#fff" height="50" rx="6" ry="6" width="510" x="20" y="290.4"/>
+<rect fill="#e74c3c" height="30" rx="4" ry="4" width="60" x="28" y="300.4"/>
+
+<rect fill="#3498db" height="30" rx="4" ry="4" width="60" x="94" y="300.4"/>
+
+<rect fill="#2ecc71" height="30" rx="4" ry="4" width="60" x="160" y="300.4"/>
+
+</svg>

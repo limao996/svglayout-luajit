@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="476.4" viewBox="0 0 760 476.4">
+<defs><linearGradient id="lg338" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#667eea"/><stop offset="100%" stop-color="#764ba2"/></linearGradient>
+<filter id="f_box350" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox">
+<feGaussianBlur in="SourceAlpha" stdDeviation="6" result="shadowBlur"/>
+<feOffset in="shadowBlur" dx="0" dy="2" result="shadowOffset"/>
+<feFlood flood-color="#000" flood-opacity="0.08" result="shadowColor"/>
+<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>
+<feMerge>
+  <feMergeNode in="shadow"/>
+  <feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="f_box354" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox">
+<feGaussianBlur in="SourceAlpha" stdDeviation="6" result="shadowBlur"/>
+<feOffset in="shadowBlur" dx="0" dy="2" result="shadowOffset"/>
+<feFlood flood-color="#000" flood-opacity="0.08" result="shadowColor"/>
+<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>
+<feMerge>
+  <feMergeNode in="shadow"/>
+  <feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="f_box358" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox">
+<feGaussianBlur in="SourceAlpha" stdDeviation="6" result="shadowBlur"/>
+<feOffset in="shadowBlur" dx="0" dy="2" result="shadowOffset"/>
+<feFlood flood-color="#000" flood-opacity="0.08" result="shadowColor"/>
+<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>
+<feMerge>
+  <feMergeNode in="shadow"/>
+  <feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="f_box370" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox">
+<feGaussianBlur in="SourceAlpha" stdDeviation="4" result="shadowBlur"/>
+<feOffset in="shadowBlur" dx="0" dy="1" result="shadowOffset"/>
+<feFlood flood-color="#000" flood-opacity="0.06" result="shadowColor"/>
+<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>
+<feMerge>
+  <feMergeNode in="shadow"/>
+  <feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="f_box373" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox">
+<feGaussianBlur in="SourceAlpha" stdDeviation="4" result="shadowBlur"/>
+<feOffset in="shadowBlur" dx="0" dy="1" result="shadowOffset"/>
+<feFlood flood-color="#000" flood-opacity="0.06" result="shadowColor"/>
+<feComposite in="shadowColor" in2="shadowOffset" operator="in" result="shadow"/>
+<feMerge>
+  <feMergeNode in="shadow"/>
+  <feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter></defs>
+<rect x="0" y="0" width="760" fill="#eef1f5" height="476.4"/>
+<rect fill="url(#lg338)" height="36" rx="3" ry="3" width="6" x="24" y="34"/>
+<text fill="#222" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="start" x="44" y="52">Dashboard</text>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="44" y="71.4" fill="#888">Comprehensive demo -- forms, cards, data display</text>
+
+<rect fill="#2ecc71" height="22.4" rx="12" ry="12" width="46.4" x="689.6" y="40.8"/>
+<text text-anchor="middle" font-family="sans-serif" font-size="12" x="712.8" y="56.8" fill="#fff">Live</text>
+<g filter="url(#f_box350)">
+<rect fill="#fff" height="90" rx="10" ry="10" width="228" x="24" y="100"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="40" y="129" fill="#888">Total Revenue</text>
+<text fill="#2ecc71" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="start" x="40" y="161.6">$12,580</text>
+<text text-anchor="start" font-family="sans-serif" font-size="12" x="40" y="184.4" fill="#2ecc71">+8.2% vs last month</text>
+</g>
+<g filter="url(#f_box354)">
+<rect fill="#fff" height="90" rx="10" ry="10" width="228" x="266" y="100"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="282" y="129" fill="#888">Active Users</text>
+<text fill="#3498db" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="start" x="282" y="161.6">3,421</text>
+<text text-anchor="start" font-family="sans-serif" font-size="12" x="282" y="184.4" fill="#3498db">+5.7% vs last month</text>
+</g>
+<g filter="url(#f_box358)">
+<rect fill="#fff" height="90" rx="10" ry="10" width="228" x="508" y="100"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="524" y="129" fill="#888">Orders</text>
+<text fill="#e67e22" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="start" x="524" y="161.6">856</text>
+<text text-anchor="start" font-family="sans-serif" font-size="12" x="524" y="184.4" fill="#e67e22">+12.3% vs last month</text>
+</g>
+<g filter="url(#f_box370)">
+<rect fill="#fff" height="242.4" rx="10" ry="10" width="349" x="24" y="210"/>
+<text fill="#333" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="start" x="44" y="246">Edit Profile</text>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="44" y="276.2" fill="#666">Name</text>
+<rect fill="#f5f6fa" height="34" rx="6" ry="6" stroke="#ddd" stroke-width="1" width="309" x="44" y="282.8"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="44" y="343.8" fill="#666">Email</text>
+<rect fill="#f5f6fa" height="34" rx="6" ry="6" stroke="#ddd" stroke-width="1" width="309" x="44" y="350.4"/>
+<rect fill="#667eea" height="34" rx="6" ry="6" width="150.5" x="44" y="398.4"/>
+<rect fill="#e8e8e8" height="34" rx="6" ry="6" width="150.5" x="202.5" y="398.4"/>
+</g>
+<g filter="url(#f_box373)">
+<rect fill="#fff" height="242.4" rx="10" ry="10" width="349" x="387" y="210"/>
+<text fill="#333" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="start" x="407" y="246">Recent Activity</text>
+<circle r="3" cx="410" cy="275.2" fill="#e74c3c"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="421" y="280.4" fill="#444">Alice submitted a new order</text>
+<text text-anchor="start" font-family="sans-serif" font-size="11" x="622.05" y="279.6" fill="#aaa">2 min ago</text>
+<circle r="3" cx="410" cy="315.2" fill="#3498db"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="421" y="320.4" fill="#444">Bob updated profile</text>
+<text text-anchor="start" font-family="sans-serif" font-size="11" x="564.85" y="319.6" fill="#aaa">15 min ago</text>
+<circle r="3" cx="410" cy="355.2" fill="#2ecc71"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="421" y="360.4" fill="#444">Carol completed registration</text>
+<text text-anchor="start" font-family="sans-serif" font-size="11" x="629.2" y="359.6" fill="#aaa">1 hr ago</text>
+<circle r="3" cx="410" cy="395.2" fill="#f39c12"/>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="421" y="400.4" fill="#444">Dave requested refund</text>
+<text text-anchor="start" font-family="sans-serif" font-size="11" x="579.15" y="399.6" fill="#aaa">3 hr ago</text>
+</g>
+</svg>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="192" viewBox="0 0 500 192">
+
+<rect x="0" y="0" width="500" fill="#e8ecf1" height="192"/>
+<text fill="#1a1a2e" font-family="sans-serif" font-size="22" font-weight="bold" text-anchor="middle" x="250" y="46">Styled Card</text>
+<rect fill="#fff" height="73.6" rx="10" ry="10" width="452" x="24" y="68"/>
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="40" y="98" fill="#555">This card has a white background, rounded corners, and inner padding.</text>
+<text text-anchor="start" font-family="sans-serif" font-size="14" x="40" y="122.8" fill="#777">The outer container has a gray background with 24px padding.</text>
+<text text-anchor="middle" font-family="sans-serif" font-size="12" x="250" y="165.6" fill="#999">Text with different font sizes and colors</text>
+</svg>

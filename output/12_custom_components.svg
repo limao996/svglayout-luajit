@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="550" height="220.8" viewBox="0 0 550 220.8">
+
+<rect x="0" y="0" width="550" fill="#f5f5f5" height="220.8"/>
+<text fill="#333" font-family="sans-serif" font-size="18" font-weight="bold" text-anchor="middle" x="275" y="38">Custom Components</text>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="20" y="70.6" fill="#666">svg.define() creates reusable components:</text>
+<rect fill="#e74c3c" height="22.4" rx="12" ry="12" width="39.8" x="20" y="93"/>
+<text text-anchor="middle" font-family="sans-serif" font-size="12" x="39.9" y="109" fill="#fff">New</text>
+<rect fill="#2ecc71" height="22.4" rx="12" ry="12" width="92.6" x="69.8" y="93"/>
+<text text-anchor="middle" font-family="sans-serif" font-size="12" x="116.1" y="109" fill="#fff">Recommended</text>
+<rect fill="#3498db" height="22.4" rx="12" ry="12" width="66.2" x="172.4" y="93"/>
+<text text-anchor="middle" font-family="sans-serif" font-size="12" x="205.5" y="109" fill="#fff">Popular</text>
+<rect fill="#9b59b6" height="22.4" rx="12" ry="12" width="46.4" x="248.6" y="93"/>
+<text text-anchor="middle" font-family="sans-serif" font-size="12" x="271.8" y="109" fill="#fff">Beta</text>
+<text text-anchor="start" font-family="sans-serif" font-size="13" x="20" y="148.2" fill="#666">svg.register() adds named components:</text>
+<rect fill="#f39c12" height="28.8" rx="4" ry="4" width="168.7" x="20" y="169.4"/>
+<text fill="#fff" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle" x="104.35" y="189.4">!! Important Notice</text>
+<rect fill="#fff" height="28.8" rx="4" ry="4" stroke="#f39c12" stroke-width="2" width="128.1" x="198.7" y="169.4"/>
+<text fill="#f39c12" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle" x="262.75" y="189.4">External Link</text>
+</svg>
